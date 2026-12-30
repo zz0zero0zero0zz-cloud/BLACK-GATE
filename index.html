@@ -1153,7 +1153,7 @@ function isAdminUser() {
   return Boolean(user && (user.email === OWNER || ["owner", "coowner", "mod"].includes(user.role)));
 }
 
-const LOCKED_AFTER_ORDER = 999;
+const LOCKED_AFTER_ORDER = 27;
 
 function isLocked(c) {
   return Boolean(c && c.type === "main" && Number(c.order) > LOCKED_AFTER_ORDER);
@@ -1163,10 +1163,10 @@ function lockHtml() {
   return `<div style="text-align:center;padding:6px 0">
       <div style="font-size:2rem;line-height:1.2;margin-bottom:6px">🔒</div>
       <h3 style="color:var(--accent);margin-bottom:8px">هذا الفصل متاح داخل التطبيق</h3>
-      <p style="color:var(--muted);font-size:.95rem;margin-bottom:14px">هذه الفصول متاحة الآن في تطبيق الرواية على أندرويد. حمّل التطبيق وكمّل القراءة من حيث توقفت.</p>
+      <p style="color:var(--muted);font-size:.95rem;margin-bottom:14px">الفصل ده مش متاح على الويب. هتلاقيه في تطبيق الرواية على أندرويد.</p>
       <div style="display:flex;gap:10px;flex-wrap:wrap;justify-content:center">
-        <a href="#" target="_blank" rel="noopener" class="btn-p" style="flex:1 1 130px;justify-content:center;padding:11px 12px">⬇️ ميديا فاير</a>
-        <a href="#" target="_blank" rel="noopener" class="btn-p" style="flex:1 1 130px;justify-content:center;padding:11px 12px">⬇️ جوجل درايف</a>
+        <a href="./#appDl" class="btn-p" style="flex:1 1 130px;justify-content:center;padding:11px 12px">التطبيق على أندرويد</a>
+        <a href="./" class="btn" style="flex:1 1 130px;justify-content:center;padding:11px 12px">كل الفصول</a>
       </div>
     </div>`;
 }
@@ -1462,7 +1462,7 @@ async function loadChaps() {
   const f = chaps.filter(c => c.type === tab && c.approved !== false);
   document.getElementById("clist").innerHTML = f.map(c => {
     const inner = `<div class="chap-t"><span class="chap-n">${c.type === 'main' ? 'فصل ' + c.order : 'فيلر'}</span><span class="chap-ti">${c.title}</span>${isLocked(c) ? ' <span class="badge">في التطبيق</span>' : ''}</div><span class="chap-w">${isLocked(c) ? 'مقفل' : wc(c.content) + ' كلمة'}</span>`;
-    if (c.type === 'main' && Number(c.order) >= 1 && Number(c.order) <= 999) {
+    if (c.type === 'main' && Number(c.order) >= 1 && Number(c.order) <= 27) {
       // chapters up to the lock threshold have a real static page each: a real link, not a JS click handler
       return `<a class="chap" href="chapter-${Number(c.order)}.html">${inner}</a>`;
     }
@@ -1519,12 +1519,12 @@ window.addEventListener("pagehide", saveScroll);
 
 window.openC = id => {
   saveScroll();
-  if (!user) { alert("🔒 للأعضاء فقط!"); modal("aModal", 1); return; }
   const f = chaps.filter(c => c.type === tab && c.approved !== false);
   cIdx = f.findIndex(c => c.id === id);
   const c = f[cIdx];
   if (!c) return;
   const locked = isLocked(c);
+  if (!locked && !user) { alert("🔒 للأعضاء فقط!"); modal("aModal", 1); return; }
   const bodyEl = document.getElementById("rBody");
   const lockEl = document.getElementById("rLock");
   const wcEl = document.getElementById("rWc");

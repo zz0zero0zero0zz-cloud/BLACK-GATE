@@ -3,9 +3,20 @@
   var KEY = "AIzaSyCjpj2lRIoBePzU0S2kPHJ6_fHz9mNwR8c";
   var PID = "black-gate-2e247";
   var NOVEL = "البوابة السوداء";
+  var MAX_PUBLIC = 27;   /* الفصول من 28 مش على الويب */
   var body = document.body;
   var n = Number(body.getAttribute("data-chapter") || 0);
   if (!n) return;
+  if (n > MAX_PUBLIC) {
+    document.title = "الفصل " + n + " — " + NOVEL;
+    var h1 = document.getElementById("chTitle");
+    if (h1) h1.textContent = "الفصل " + n;
+    var body = document.getElementById("chBody");
+    if (body) body.innerHTML = '<p class="ch-empty">الفصل ده مش متاح على الويب. هتلاقيه في تطبيق الرواية على أندرويد. <a href="./">ارجع لقائمة الفصول</a></p>';
+    var rb = document.querySelector('meta[name="robots"]');
+    if (rb) rb.setAttribute("content", "noindex,follow");
+    return;
+  }
 
   function el(id) { return document.getElementById(id); }
   function setMeta(sel, val) {
