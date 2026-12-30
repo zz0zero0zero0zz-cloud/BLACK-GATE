@@ -913,10 +913,6 @@ window.finProf = function() {
 </header>
 
 <div class="box">
-  <nav id="modeSw" aria-label="أقسام التطبيق">
-    <button type="button" class="ms on" id="msNovel" onclick="view('home')">الرواية</button>
-    <button type="button" class="ms" id="msComm" onclick="view('community')">المجتمع</button>
-  </nav>
   <div id="v-home">
     <div class="card hero">
       <div class="hero-art">
@@ -934,14 +930,12 @@ window.finProf = function() {
         <div id="tags"><span class="badge">خيال مظلم</span><span class="badge">فانتازيا سحرية</span><span class="badge">مغامرات</span><span class="badge">انتقام</span></div>
         <div class="hero-actions">
           <button type="button" id="fBtn" class="btn-p" onclick="follow()">متابعة الرواية</button>
-          <a id="comBtn" href="#" target="_blank" class="btn btn-u hide">مجتمع الرواية</a>
           <button type="button" id="filBtn" class="hide" onclick="reqFiller()">اقتراح فصل فيلر</button>
         </div>
-        <div id="appDl" class="hide">
-          <p style="color:var(--accent);font-weight:700;font-size:.85rem;margin-bottom:8px">📱 الرواية متاحة أيضاً كتطبيق على أندرويد</p>
+        <div id="appDl">
+          <p style="color:var(--accent);font-weight:700;font-size:.85rem;margin-bottom:8px">📱 البوابة السوداء — تطبيق أندرويد</p>
           <div style="display:flex;gap:8px;flex-wrap:wrap">
-            <a href="#" target="_blank" rel="noopener" class="btn-p" style="flex:1 1 130px;justify-content:center;padding:11px 12px">⬇️ ميديا فاير</a>
-            <a href="#" target="_blank" rel="noopener" class="btn-p" style="flex:1 1 130px;justify-content:center;padding:11px 12px">⬇️ جوجل درايف</a>
+            <a href="./black-gate.apk" class="btn-p" style="flex:1 1 130px;justify-content:center;padding:11px 12px">⬇️ تحميل التطبيق (APK)</a>
           </div>
         </div>
       </div>
@@ -985,10 +979,6 @@ window.finProf = function() {
       <h3 class="sec-title">التعليقات <span id="cCount"></span></h3>
       <div id="cList"></div>
     </div>
-  </div>
-
-  <div id="v-community" class="hide">
-    <iframe id="commFrame" class="comm-frame" title="مجتمع الرواية" src="about:blank"></iframe>
   </div>
 
   <div id="v-studio" class="hide">
@@ -1053,8 +1043,10 @@ window.finProf = function() {
         <div id="msgList"></div>
       </div>
       <div id="st-doc" class="hide">
-        <p style="margin-bottom:10px;color:var(--muted);font-size:.9rem">تصدير الفصول الأساسية إلى ملف Word.</p>
-        <button type="button" class="btn-u" onclick="dlDocx()">تحميل ملف الوورد السري (البوابة السوداء.docx)</button>
+        <p style="margin-bottom:10px;color:var(--muted);font-size:.9rem">تصدير الرواية كاملة. الفصول الأساسية بس، بترتيبها.</p>
+        <button type="button" class="btn-p" style="width:100%;margin-bottom:8px" onclick="exportPdf()">🖨️ PDF بخلفية فاتحة (اطبع أو احفظ PDF)</button>
+        <button type="button" class="btn-p" style="width:100%;margin-bottom:8px" onclick="dlDocxPrint()">⬇️ Word بتخطيط طباعة (خلفية غامقة)</button>
+        <button type="button" class="btn-u" style="width:100%" onclick="dlDocx()">⬇️ Word سري (النسخة القديمة)</button>
       </div>
     </div>
   </div>
@@ -1790,6 +1782,116 @@ window.follow = async () => { if (!user) return alert("سجل دخولك"); cons
   };
 })();
 
+
+/* ---- تصدير: PDF بخلفية فاتحة + Word بتخطيط طباعة ---- */
+const PRINT_TITLE = "البوابة السوداء";
+const PRINT_AUTHOR = "ZERO";
+
+function printChapters() {
+  return chaps.filter(c => c.type === "main").sort((a, b) => a.order - b.order);
+}
+
+function xesc(s) {
+  return String(s == null ? "" : s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+}
+
+function buildPrintDocumentXml(list) {
+  const LIGHT = "ECE5D8", ACCENT = "D2764A", BG = "0F0E0D";
+  const rpr = (sz, color, bold) =>
+    '<w:rPr><w:rFonts w:ascii="Amiri" w:hAnsi="Amiri" w:cs="Amiri"/>' +
+    (bold ? '<w:b/><w:bCs/>' : '') +
+    '<w:color w:val="' + color + '"/><w:sz w:val="' + sz + '"/><w:szCs w:val="' + sz + '"/></w:rPr>';
+  const para = (text, sz, color, opts) => {
+    const o = opts || {};
+    return '<w:p><w:pPr><w:bidi/><w:jc w:val="' + (o.center ? "center" : "both") + '"/>' +
+      '<w:spacing w:after="' + (o.after == null ? 120 : o.after) + '" w:line="' + (o.line || 360) + '" w:lineRule="auto"/>' +
+      (o.pageBreak ? '<w:pageBreakBefore/>' : '') +
+      '</w:pPr><w:r>' + rpr(sz, color, o.bold) + '<w:t xml:space="preserve">' + xesc(text) + '</w:t></w:r></w:p>';
+  };
+
+  const out = ['<?xml version="1.0" encoding="UTF-8" standalone="yes"?>',
+    '<w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main">',
+    '<w:background w:color="' + BG + '"/>',
+    '<w:body>'];
+
+  out.push(para("", 24, LIGHT, { after: 600 }));
+  out.push(para(PRINT_TITLE, 72, ACCENT, { center: true, bold: true, after: 240 }));
+  out.push(para("رواية — بقلم " + PRINT_AUTHOR, 28, LIGHT, { center: true, after: 120 }));
+
+  (list || []).forEach(c => {
+    const title = String(c.title == null ? "" : c.title).replace(/\s+/g, " ").trim() || "فصل";
+    out.push(para("الفصل " + c.order + " — " + title, 36, ACCENT, { center: true, bold: true, pageBreak: true, after: 320 }));
+    String(c.content == null ? "" : c.content).split(/\r?\n/).forEach(line => {
+      const t = line.replace(/\s+/g, " ").trim();
+      if (t) out.push(para(t, 26, LIGHT, {}));
+    });
+  });
+
+  out.push('<w:sectPr><w:pgSz w:w="11906" w:h="16838"/>' +
+    '<w:pgMar w:top="1418" w:right="1418" w:bottom="1418" w:left="1418" w:header="708" w:footer="708" w:gutter="0"/>' +
+    '<w:bidi/><w:cols w:space="708"/></w:sectPr>');
+  out.push('</w:body></w:document>');
+  return out.join("");
+}
+
+window.buildPrintDocumentXml = buildPrintDocumentXml;
+window.dlDocxPrint = async () => {
+  const list = printChapters();
+  if (!list.length) return alert("لا توجد فصول");
+  const btn = document.querySelector('[onclick="dlDocxPrint()"]');
+  const oldTxt = btn ? btn.innerText : "";
+  if (btn) { btn.disabled = true; btn.innerText = "⏳ جاري تجهيز الملف..."; }
+  try {
+    const xml = buildPrintDocumentXml(list);
+    const blob = await new Promise((resolve, reject) => {
+      try {
+        const orig = window.BalDocx.buildDocumentXml;
+        window.BalDocx.buildDocumentXml = () => xml;
+        window.BalDocx.buildBlob(list).then(resolve).catch(reject).finally(() => { window.BalDocx.buildDocumentXml = orig; });
+      } catch (e) { reject(e); }
+    });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url; a.download = PRINT_TITLE + " - طباعة.docx"; a.rel = "noopener"; a.style.display = "none";
+    document.body.appendChild(a); a.click();
+    setTimeout(() => { try { document.body.removeChild(a); } catch (e) {} }, 3000);
+    setTimeout(() => { try { URL.revokeObjectURL(url); } catch (e) {} }, 180000);
+  } catch (err) {
+    alert("تعذر تجهيز الملف: " + (err && err.message ? err.message : err));
+  } finally {
+    if (btn) { btn.disabled = false; btn.innerText = oldTxt || "⬇️ Word بتخطيط طباعة"; }
+  }
+};
+
+window.exportPdf = async () => {
+  const list = printChapters();
+  if (!list.length) return alert("لا توجد فصول");
+  const sheet = document.getElementById("printSheet");
+  if (!sheet) return;
+  let html = '<section class="ps-page"><h1>' + xesc(PRINT_TITLE) + '</h1>' +
+    '<p class="ps-sub">رواية — بقلم ' + xesc(PRINT_AUTHOR) + '</p></section>';
+  list.forEach(c => {
+    const title = String(c.title == null ? "" : c.title).replace(/\s+/g, " ").trim() || "فصل";
+    html += '<section class="ps-page"><h2>الفصل ' + c.order + ' — ' + xesc(title) + '</h2>';
+    String(c.content == null ? "" : c.content).split(/\r?\n/).forEach(line => {
+      const t = line.replace(/\s+/g, " ").trim();
+      if (t) html += '<p>' + xesc(t) + '</p>';
+    });
+    html += '</section>';
+  });
+  sheet.innerHTML = html;
+  document.body.classList.add("printing");
+  const done = () => { document.body.classList.remove("printing"); };
+  window.addEventListener("afterprint", done, { once: true });
+  setTimeout(() => {
+    try {
+      if (window.AndroidPrint && window.AndroidPrint.print) window.AndroidPrint.print(PRINT_TITLE);
+      else window.print();
+    } catch (e) { window.print(); }
+    setTimeout(done, 1500);
+  }, 400);
+};
+
 const wc = s => s.trim().split(/\s+/).filter(Boolean).length;
 const STATIC_CHAPS = document.getElementById("clist").innerHTML;
 
@@ -1999,33 +2101,20 @@ window.delComm = async function (id) {
 init();
 </script>
 <script>/*base*/(function(){var p=location.pathname,d=p.replace(/[^\/]*$/,""),f=p.slice(d.length);var b=location.origin+d;var page=location.origin+((f&&f.toLowerCase()!=="index.html")?p:d);function A(u){if(/^[a-z]+:/i.test(u))return u;return b+String(u).replace(/^\.?\//,"")}var c=document.querySelector('link[rel="canonical"]');if(c)c.setAttribute("href",page);[["og:url",page],["og:image",A("share.jpg")],["og:image:secure_url",A("share.jpg")],["twitter:image",A("share.jpg")]].forEach(function(x){var e=document.querySelector('meta[property="'+x[0]+'"]')||document.querySelector('meta[name="'+x[0]+'"]');if(e)e.setAttribute("content",x[1])});document.querySelectorAll('script[type="application/ld+json"]').forEach(function(s){try{var j=JSON.parse(s.textContent);(function g(o){if(Array.isArray(o))return o.forEach(g);if(o&&typeof o==="object")Object.keys(o).forEach(function(k){if((k==="url"||k==="image"||k==="@id"||k==="item")&&typeof o[k]==="string")o[k]=A(o[k]);else g(o[k])})})(j);s.textContent=JSON.stringify(j)}catch(e){}});window.__BASE=b;window.__PAGE=page;})();</script>
-<script>
-/* المجتمع: الصفحة بتتحمّل في iframe، والرجوع بيرجع للرواية الأول */
-(function () {
-  function frame() { return document.getElementById("commFrame"); }
-  function size() {
-    var f = frame(); if (!f) return;
-    var top = f.getBoundingClientRect().top;
-    f.style.height = Math.max(420, Math.round(window.innerHeight - top - 12)) + "px";
-  }
-  function load() {
-    var f = frame(); if (!f) return;
-    var s = f.getAttribute("src");
-    if (!s || s === "about:blank") f.setAttribute("src", "community.html");
-    size();
-  }
-  window.__commLoad = load;
-  window.__commSize = size;
-  window.addEventListener("resize", function () { if (location.hash === "#community") size(); });
-  window.addEventListener("orientationchange", size);
-  window.addEventListener("popstate", function () {
-    if (typeof window.view === "function") window.view(location.hash === "#community" ? "community" : "home");
-  });
-  function boot() {
-    if (location.hash === "#community" && typeof window.view === "function") window.view("community");
-  }
-  if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", boot); else boot();
-})();
-</script>
+<div id="printSheet" aria-hidden="true"></div>
+<style>
+#printSheet{display:none}
+@media print{
+  body.printing > *:not(#printSheet){display:none !important}
+  body.printing #printSheet{display:block !important;background:#fff;color:#111}
+  #printSheet .ps-page{page-break-after:always;padding:0 0 18mm 0}
+  #printSheet h1{font-size:30pt;color:#b4552a;margin:0 0 6mm;text-align:center}
+  #printSheet h2{font-size:16pt;color:#b4552a;margin:0 0 6mm;text-align:center}
+  #printSheet .ps-sub{text-align:center;font-size:12pt;color:#444}
+  #printSheet p{font-size:12pt;line-height:2;text-align:justify;margin:0 0 4mm;color:#111}
+  #printSheet{font-family:Amiri,"Segoe UI",Tahoma,serif}
+  @page{size:A4;margin:18mm 16mm}
+}
+</style>
 </body>
 </html>

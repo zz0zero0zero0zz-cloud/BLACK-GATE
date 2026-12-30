@@ -1,4 +1,2 @@
 User-agent: *
 Allow: /
-
-Sitemap: https://zz0zero0zero0zz-cloud.github.io/BLACK-GATE/sitemap.xml
