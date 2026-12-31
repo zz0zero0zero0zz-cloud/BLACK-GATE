@@ -460,7 +460,7 @@ window.__mqPing = function (url, mail, otpCode) {
  ]
 }</script>
 
-<link href="https://fonts.googleapis.com/css2?family=Amiri:wght@400;700&family=Cairo:wght@400;600;700;900&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="./fonts.css">
 <style>
 /* ============================================================
    البوابة السوداء — طبقة التصميم
@@ -737,13 +737,15 @@ input[type=hidden]{display:none}
 /* ---------- المودالات ---------- */
 .modal{
   display:none;position:fixed;inset:0;z-index:1000;
-  background:rgba(8,7,6,.74);-webkit-backdrop-filter:blur(6px);backdrop-filter:blur(6px);
+  background:rgba(8,7,6,.88);
   align-items:center;justify-content:center;padding:18px;
+  overscroll-behavior:contain;
 }
 .modal.open{display:flex}
 .mbox{
   background:var(--surface);border:1px solid var(--border);border-radius:18px;
-  padding:26px 24px;width:100%;max-width:440px;max-height:88vh;overflow-y:auto;
+  padding:26px 24px;width:100%;max-width:440px;max-height:88vh;max-height:88dvh;overflow-y:auto;
+  overscroll-behavior:contain;
   box-shadow:0 40px 90px -40px #000;
 }
 .mbox h3{
@@ -808,6 +810,7 @@ input[type=hidden]{display:none}
 window.modal = function(id, open) {
   var el = document.getElementById(id);
   if (!el) return;
+  if (open) { try { window.clearCapture(); } catch (_) {} }
   if (open) el.classList.add("open");
   else el.classList.remove("open");
 };
@@ -819,6 +822,7 @@ window.theme = function() {
 };
 
 window.view = function(v) {
+  try { window.clearCapture(); } catch (_) {}
   ["home", "reader", "studio", "community"].forEach(function(x) {
     var sec = document.getElementById("v-" + x);
     if (sec) sec.classList.add("hide");
@@ -831,6 +835,7 @@ window.view = function(v) {
   if (mn) mn.classList.toggle("on", v !== "community");
   if (mc) mc.classList.toggle("on", v === "community");
   if (v === "studio" && typeof window.loadAdmin === "function") window.loadAdmin();
+  if (v === "studio" && typeof window.loadCommAdmin === "function") window.loadCommAdmin();
   if (v === "community" && typeof window.__commLoad === "function") window.__commLoad();
   if (v === "community") {
     if (location.hash !== "#community") { try { history.pushState({ v: "community" }, "", "#community"); } catch (_) {} }
@@ -1034,6 +1039,10 @@ window.finProf = function() {
 </header>
 
 <div class="box">
+  <nav id="modeSw" aria-label="أقسام التطبيق">
+    <button type="button" class="ms on" id="msNovel" onclick="view('home')">الرواية</button>
+    <button type="button" class="ms" id="msComm" onclick="view('community')">المجتمع</button>
+  </nav>
   <div id="v-home">
     <div class="card hero">
       <div class="hero-art">
@@ -1052,12 +1061,6 @@ window.finProf = function() {
         <div class="hero-actions">
           <button type="button" id="fBtn" class="btn-p" onclick="follow()">متابعة الرواية</button>
           <button type="button" id="filBtn" class="hide" onclick="reqFiller()">اقتراح فصل فيلر</button>
-        </div>
-        <div id="appDl">
-          <p style="color:var(--accent);font-weight:700;font-size:.85rem;margin-bottom:8px">📱 البوابة السوداء — تطبيق أندرويد</p>
-          <div style="display:flex;gap:8px;flex-wrap:wrap">
-            <a href="./black-gate.apk" class="btn-p" style="flex:1 1 130px;justify-content:center;padding:11px 12px">⬇️ تحميل التطبيق (APK)</a>
-          </div>
         </div>
       </div>
     </div>
@@ -1099,7 +1102,16 @@ window.finProf = function() {
     <div class="card">
       <h3 class="sec-title">التعليقات <span id="cCount"></span></h3>
       <div id="cList"></div>
+      <div id="cBox" class="hide" style="margin-top:12px">
+        <textarea id="cIn" rows="3" placeholder="اكتب تعليقك على الفصل..." style="width:100%;box-sizing:border-box"></textarea>
+        <button type="button" class="btn-p" style="margin-top:8px" onclick="addCom()">إرسال التعليق</button>
+      </div>
+      <p id="cHint" class="hide" style="font-size:.85rem;color:var(--muted);margin-top:10px">سجّل دخولك عشان تكتب تعليق على الفصل.</p>
     </div>
+  </div>
+
+  <div id="v-community" class="hide">
+    <iframe id="commFrame" class="comm-frame" title="مجتمع الرواية" src="about:blank"></iframe>
   </div>
 
   <div id="v-studio" class="hide">
@@ -1131,7 +1143,6 @@ window.finProf = function() {
         <input id="sCov" placeholder="أو ضع رابط صورة الغلاف URL" oninput="applyCoverPreview(this.value)">
         <input id="sTag" placeholder="التصنيفات (مفصولة بفاصلة)">
         <textarea id="sSyn" rows="3" placeholder="لمحة عن الرواية"></textarea>
-        <input id="sCom" placeholder="رابط المجتمع (واتساب/تليجرام/ديسكورد)">
         <button type="button" class="btn-p" onclick="saveSet()">💾 حفظ الإعدادات</button>
       </div>
       <div id="st-mem" class="hide">
@@ -1150,6 +1161,14 @@ window.finProf = function() {
             <option value="member">عضو عادي</option>
           </select>
           <button type="button" class="btn-p" onclick="assignRoleByEmail()">تعيين الرتبة</button>
+        </div>
+        <div style="margin-bottom:16px;padding:12px;background:var(--surface2);border-radius:10px;border:1px solid var(--border)">
+          <h4>المجتمع — إعدادات المالك</h4>
+          <div style="display:flex;align-items:center;gap:10px;margin:8px 0 12px">
+            <span style="font-size:.85rem">البوتات شغالة</span>
+            <button type="button" id="pToggle" class="btn-u" onclick="togglePersonas()">…</button>
+          </div>
+          <div id="cmList" style="margin-top:6px"></div>
         </div>
         <div id="mList"></div>
       </div>
@@ -1179,7 +1198,8 @@ window.finProf = function() {
       <input id="aMail" type="email" placeholder="بريدك الإلكتروني" autocomplete="username">
       <input id="aPw" type="password" placeholder="كلمة السر" autocomplete="current-password">
       <button type="button" id="pwBtn" class="btn-p" onclick="pwLogin()">دخول</button>
-      <button type="button" class="btn-u" style="margin-top:8px" onclick="pwMode('code')">نسيت كلمة السر؟ دخول بكود التحقق</button>
+      <button type="button" class="btn-u" style="margin-top:8px" onclick="pwMode('profile')">حساب جديد</button>
+      <button type="button" class="btn-u" style="margin-top:6px" onclick="resetPw()">نسيت كلمة السر؟</button>
     </div>
     <div id="as1" class="hide">
       <p style="font-size:.85rem;color:var(--muted);margin-bottom:8px">هنبعت كود على بريدك. لو أول مرة، بعد الكود هتحدد كلمة سر.</p>
@@ -1197,7 +1217,7 @@ window.finProf = function() {
       <button type="button" class="btn-p" onclick="finProf()">دخول</button>
     </div>
     <div id="as4" class="hide">
-      <p style="font-size:.85rem;color:var(--muted);margin-bottom:10px">اتأكدنا من بريدك. حدّد كلمة سر تدخل بيها من المرة الجاية.</p>
+      <p style="font-size:.85rem;color:var(--muted);margin-bottom:10px">اختار كلمة سر لحسابك. هتدخل بيها من المرة الجاية.</p>
       <input id="aPw1" type="password" placeholder="كلمة السر الجديدة (8 حروف على الأقل)" autocomplete="new-password">
       <input id="aPw2" type="password" placeholder="تأكيد كلمة السر" autocomplete="new-password">
       <button type="button" class="btn-p" onclick="savePw()">حفظ ومتابعة</button>
@@ -1228,8 +1248,8 @@ window.finProf = function() {
 </div>
 
 <script type="module">
-import { initializeApp } from "https://www.gstatic.com/firebasejs/11.6.0/firebase-app.js";
-import { getFirestore, collection, doc, setDoc, getDoc, getDocs, addDoc, updateDoc, deleteDoc, query, orderBy, where, arrayUnion, arrayRemove } from "https://www.gstatic.com/firebasejs/11.6.0/firebase-firestore.js";
+import { initializeApp } from "./vendor/firebase-app.js";
+import { getFirestore, initializeFirestore, persistentLocalCache, persistentMultipleTabManager, collection, doc, setDoc, getDoc, getDocs, addDoc, updateDoc, deleteDoc, query, orderBy, where, arrayUnion, arrayRemove } from "./vendor/firebase-firestore.js";
 
 const firebaseConfig = {
   apiKey: "AIzaSyCjpj2lRIoBePzU0S2kPHJ6_fHz9mNwR8c",
@@ -1242,7 +1262,14 @@ const firebaseConfig = {
 };
 
 const app = initializeApp(firebaseConfig);
-const db = getFirestore(app);
+/* الفصول بتتخزن على الجهاز أول ما تتقرا، فبتفتح من غير نت بعد كده */
+const db = (() => {
+  try {
+    return initializeFirestore(app, { localCache: persistentLocalCache({ tabManager: persistentMultipleTabManager() }) });
+  } catch (e) {
+    try { return getFirestore(app); } catch (e2) { return getFirestore(); }
+  }
+})();
 const OWNER = atob("enowLnplcm8uMC56ZXJvLjB6ekBnbWFpbC5jb20=");
 const SCRIPT = window.SCRIPT_URL;
 
@@ -1251,21 +1278,183 @@ let user = null;
 try { user = JSON.parse(localStorage.getItem("mq_u") || "null"); } catch (_) { user = null; }
 let chaps = [], tab = "main", cIdx = 0, otp = "", pMail = "";
 
+/* ---- الحساب على Firebase Auth (إيميل + كلمة سر). مفيش كلمة سر في Firestore خلاص ---- */
+const IDT = "https://identitytoolkit.googleapis.com/v1/accounts:";
+let SESS = null;
+try { SESS = JSON.parse(localStorage.getItem("mq_sess") || "null"); } catch (_) { SESS = null; }
+
+function sessSet(s) { SESS = s; try { localStorage.setItem("mq_sess", JSON.stringify(s)); } catch (_) {} }
+function sessClear() { SESS = null; try { localStorage.removeItem("mq_sess"); localStorage.removeItem("mq_u"); } catch (_) {} }
+
+function idt(path, body) {
+  return fetch(IDT + path + "?key=" + encodeURIComponent(firebaseConfig.apiKey), {
+    method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body)
+  }).then(async r => {
+    let j = {};
+    try { j = await r.json(); } catch (_) {}
+    if (!r.ok) { const msg = (j && j.error && j.error.message) || ("HTTP " + r.status); const e = new Error(msg); e.code = msg; throw e; }
+    return j;
+  });
+}
+
+function authErrMsg(code) {
+  const c = String(code || "");
+  if (c.indexOf("EMAIL_EXISTS") === 0) return "الإيميل ده متسجل قبل كده — سجّل دخول بكلمة السر.";
+  if (c.indexOf("EMAIL_NOT_FOUND") === 0) return "مفيش حساب بالإيميل ده.";
+  if (c.indexOf("INVALID_PASSWORD") === 0 || c.indexOf("INVALID_LOGIN_CREDENTIALS") === 0) return "كلمة السر غلط.";
+  if (c.indexOf("INVALID_EMAIL") === 0) return "الإيميل مش مكتوب صح.";
+  if (c.indexOf("WEAK_PASSWORD") === 0) return "كلمة السر ٦ حروف على الأقل.";
+  if (c.indexOf("TOO_MANY_ATTEMPTS") === 0) return "محاولات كتير — استنى شوية وجرّب تاني.";
+  if (c.indexOf("PASSWORD_LOGIN_DISABLED") === 0) return "الدخول بالإيميل مقفول في المشروع دلوقتي.";
+  return "الدخول مكملش: " + c;
+}
+
+const TOKEN_URL = "https://securetoken.googleapis.com/v1/token?key=";
+
+/* التجديد: securetoken مش identitytoolkit. من غيرها الجلسة كانت بتموت كل ساعة. */
+async function refreshSess() {
+  if (!SESS || !SESS.refreshToken) return null;
+  try {
+    const r = await fetch(TOKEN_URL + encodeURIComponent(firebaseConfig.apiKey), {
+      method: "POST", headers: { "Content-Type": "application/x-www-form-urlencoded" },
+      body: "grant_type=refresh_token&refresh_token=" + encodeURIComponent(SESS.refreshToken)
+    });
+    const j = await r.json().catch(function () { return {}; });
+    if (!r.ok || !j.id_token) { sessClear(); return null; }
+    sessSet({
+      uid: j.user_id || SESS.uid, email: j.email || SESS.email,
+      idToken: j.id_token, refreshToken: j.refresh_token || SESS.refreshToken,
+      expiresAt: Date.now() + Number(j.expires_in || 3600) * 1000
+    });
+    return SESS;
+  } catch (e) { return SESS; }   /* نت قطع: منمسحش الجلسة، بنجرب تاني بعدين */
+}
+
+/* تجديد في الخلفية قبل الانتهاء، عشان جلسة القراءة الطويلة متقطعش */
+let keepAlive = null;
+function startKeepAlive() {
+  if (keepAlive) clearInterval(keepAlive);
+  keepAlive = setInterval(function () {
+    if (!SESS || !SESS.refreshToken) return;
+    if (!SESS.expiresAt || SESS.expiresAt - 5 * 60000 < Date.now()) refreshSess().catch(function () {});
+  }, 5 * 60000);
+}
+document.addEventListener("visibilitychange", function () {
+  if (!document.hidden && SESS && SESS.refreshToken) refreshSess().catch(function () {});
+});
+window.addEventListener("pageshow", function () {
+  if (SESS && SESS.refreshToken) refreshSess().catch(function () {});
+});
+
+async function authReady() {
+  startKeepAlive();
+  if (SESS && SESS.idToken && SESS.expiresAt && SESS.expiresAt - 60000 > Date.now()) return SESS;
+  return await refreshSess();
+}
+
+/* أسماء الحسابات القديمة اللي كانت في users/ — بتتطبق أول تسجيل دخول بس */
+const LEGACY_NAMES = { "zz0.zero.0.zero.0zz@gmail.com": "ZERO", "zz0.zero.0.zero.0zz@gmail.com": "ZERO" };
+
+
+
+/* ---- الأدوار في مكان واحد: community_members، ومفتاح البحث الإيميل ----
+   role: owner | assistant | mod | member   +   banned
+   النص والكوميونيتي بيقروا نفس المستند. */
+const ROLE_MAP = { owner: "owner", coowner: "assistant", assistant: "assistant", mod: "mod", vip: "member", member: "member" };
+function normRole(r) { return ROLE_MAP[String(r || "member")] || "member"; }
+
+async function findMemberByEmail(email) {
+  const e = String(email || "").toLowerCase().trim();
+  if (!e) return null;
+  try {
+    const q = query(collection(db, "community_members"), where("email", "==", e));
+    const s2 = await getDocs(q);
+    if (!s2.empty) { const d = s2.docs[0]; return { id: d.id, data: d.data() }; }
+  } catch (_) {}
+  return null;
+}
+
+/* مستند العضو مفتاحه uid بتاع Auth، وكل تعديل بيبعت الحقول اللي اتغيرت بس */
+async function syncMember(uid, patch) {
+  const id = String(uid || "").trim();
+  if (!id || !patch || !Object.keys(patch).length) return;
+  try { await updateDoc(doc(db, "community_members", id), patch); } catch (_) {}
+}
+
+async function myMember() {
+  if (!SESS || !SESS.uid) return null;
+  try { const d = await getDoc(doc(db, "community_members", SESS.uid)); return d.exists() ? d.data() : null; } catch (_) { return null; }
+}
+
+/* لو المستند القديم لسه مفتاحه إيميل أو uid قديم، بننقله على uid بتاع Auth
+   بنفس الاسم والجنس والدور والحظر — وبعدها بنشيل القديم عشان ميفضلش معلق. */
+async function migrateIfNeeded(mail) {
+  if (!SESS || !SESS.uid) return false;
+  const e = String(mail || SESS.email || "").toLowerCase().trim();
+  let mine = null, mineExists = false;
+  try { mine = await getDoc(doc(db, "community_members", SESS.uid)); mineExists = mine.exists(); } catch (_) { return false; }
+  const have = mineExists ? (mine.data() || {}) : {};
+
+  /* المستند القديم: اللي فيه الإيميل ده ومفتاحه مش uid بتاع Auth */
+  let old = null;
+  try { old = await findMemberByEmail(e); } catch (_) { old = null; }
+  if (old && old.id === SESS.uid) old = null;
+  const o = (old && old.data) || {};
+
+  if (!old) {
+    /* مفيش قديم: لو المستند ناقص الدور بس، بنكمله من غير ما نلمس أي حاجة تانية */
+    if (mineExists && !have.role && String(e).toLowerCase() === String(OWNER).toLowerCase()) {
+      try { await updateDoc(doc(db, "community_members", SESS.uid), { role: "owner" }); } catch (_) {}
+      return true;
+    }
+    return false;
+  }
+
+  if (!mineExists) {
+    const body = {
+      name: o.name || LEGACY_NAMES[e] || e.split("@")[0],
+      av: Number(o.av) || 0,
+      gender: o.gender || "m",
+      banned: !!o.banned,
+      createdAt: Number(o.createdAt) || Date.now(),
+      verified: o.verified !== false,
+      email: e
+    };
+    if (o.following) body.following = true;
+    try { await setDoc(doc(db, "community_members", SESS.uid), body); } catch (_) { return false; }
+    if (o.role) { try { await updateDoc(doc(db, "community_members", SESS.uid), { role: normRole(o.role) }); } catch (_) {} }
+  } else {
+    /* المستند موجود بس ناقص: بنكمّل الدور والإيميل وبس، من غير ما نلمس الاسم أو الجنس */
+    const fill = {};
+    if (!have.role && o.role) fill.role = normRole(o.role);
+    if (!have.email) fill.email = e;
+    if (!have.createdAt && o.createdAt) fill.createdAt = Number(o.createdAt);
+    if (!Object.keys(fill).length) return false;
+    if (fill.role) { try { await updateDoc(doc(db, "community_members", SESS.uid), { role: fill.role }); } catch (_) {} }
+    const rest = Object.assign({}, fill); delete rest.role;
+    if (Object.keys(rest).length) { try { await updateDoc(doc(db, "community_members", SESS.uid), rest); } catch (_) {} }
+  }
+  if (old.id && old.id !== SESS.uid) {
+    try { await deleteDoc(doc(db, "community_members", old.id)); } catch (_) {}
+  }
+  return true;
+}
+
 function canBanUsers() {
   if (!user) return false;
   return user.email === OWNER || user.role === "owner" || user.role === "coowner";
 }
 
 function canComment() {
-  // Web build: comments are read-only here, nothing may post from this page.
-  return false;
+  /* التعليقات بتتكتب من التطبيق بس. نسخة الويب بتقرا ومابتكتبش. */
+  return Boolean(user) && Boolean(window.AndroidPrint);
 }
 
 function isAdminUser() {
   return Boolean(user && (user.email === OWNER || ["owner", "coowner", "mod"].includes(user.role)));
 }
 
-const LOCKED_AFTER_ORDER = 27;
+const LOCKED_AFTER_ORDER = 999;
 
 function isLocked(c) {
   return Boolean(c && c.type === "main" && Number(c.order) > LOCKED_AFTER_ORDER);
@@ -1278,7 +1467,7 @@ function lockHtml(c) {
       <h3 style="color:var(--accent);margin-bottom:8px">${head}</h3>
       <p style="color:var(--muted);font-size:.95rem;margin-bottom:14px">الفصل ده نزل في تطبيق الرواية على أندرويد. كمّل قراءتك من هناك — النص مش متاح على الويب.</p>
       <div style="display:flex;gap:10px;flex-wrap:wrap;justify-content:center">
-        <a href="./black-gate.apk" class="btn-p" style="flex:1 1 130px;justify-content:center;padding:11px 12px">⬇️ تحميل التطبيق (APK)</a>
+        
         <a href="./" class="btn" style="flex:1 1 130px;justify-content:center;padding:11px 12px">كل الفصول</a>
       </div>
     </div>`;
@@ -1345,110 +1534,44 @@ document.addEventListener("keyup", e => {
   }
 });
 
-window.addEventListener("blur", () => {
-  const activeTag = (document.activeElement?.tagName || "").toLowerCase();
-  if (activeTag !== "input" && activeTag !== "textarea") {
-    document.body.classList.add("capture-blocked");
-  }
-});
+/* غطاء الخصوصية: بيتحط بس لما التطبيق يروح للخلفية (صورة الـrecents)،
+   وعمره ما بيتحط على blur — الكيبورد كان بيعمل blur وماكانش بيرجع، فالصفحة كانت بتفضل سودة. */
+function coverOn() { document.body.classList.add("capture-blocked"); }
+function coverOff() { document.body.classList.remove("capture-blocked"); }
+let coverTimer = null;
 
-window.addEventListener("focus", () => {
-  document.body.classList.remove("capture-blocked");
-});
+window.clearCapture = function () {
+  coverOff();
+  const c = document.getElementById("curtain");
+  if (c) c.style.display = "none";
+};
 
 document.addEventListener("visibilitychange", () => {
   if (document.hidden) {
-    document.body.classList.add("capture-blocked");
+    coverOn();
+    clearTimeout(coverTimer);
+    coverTimer = setTimeout(coverOff, 8000);   // آخر حل لو الحدث اللي بيرجّع ضاع
   } else {
-    document.body.classList.remove("capture-blocked");
+    coverOff();
   }
 });
 
+/* أي واحد من دول بيرجّع الصفحة، فمستحيل تفضل سودة */
+["focus", "pointerdown", "touchstart", "click", "keydown", "pageshow"].forEach(ev => {
+  window.addEventListener(ev, coverOff, { passive: true, capture: true });
+});
+window.addEventListener("pageshow", coverOff);
+document.addEventListener("resume", coverOff);
+
 window.sendOtp = () => {
-  const mailEl = document.getElementById("aMail");
-  const m = (mailEl ? mailEl.value : "").trim().toLowerCase();
-  if (!m || !m.includes("@") || !m.includes(".")) {
-    alert("من فضلك اكتب بريدك الإلكتروني بشكل صحيح");
-    return;
-  }
-  pMail = m;
-  otp = Math.floor(100000 + Math.random() * 900000).toString();
-  window.__mqOtpState.email = pMail;
-  window.__mqOtpState.code = otp;
-
-  const btn = document.getElementById("otpBtn");
-  if (btn) {
-    btn.disabled = true;
-    btn.innerText = "جاري الإرسال...";
-  }
-
-  window.__mqAdvanceOtpUi(pMail, otp);
-
-  const payload = JSON.stringify({ email: m, code: otp });
-  try {
-    fetch(SCRIPT, {
-      method: "POST",
-      mode: "no-cors",
-      headers: { "Content-Type": "text/plain;charset=utf-8" },
-      body: payload
-    }).catch(() => { window.__mqPing(SCRIPT, m, otp); });
-  } catch (_) { window.__mqPing(SCRIPT, m, otp); }
-
-  setTimeout(() => {
-    if (btn) {
-      btn.disabled = false;
-      btn.innerText = "إرسال كود التحقق";
-    }
-  }, 1500);
+  const m = (document.getElementById("aMail").value || "").trim().toLowerCase();
+  if (!m || !m.includes("@") || !m.includes(".")) return alert("اكتب بريدك الإلكتروني الأول");
+  window.__mqNew = { email: m, name: "", avatar: "", av: 0 };
+  window.pwMode("profile");
 };
 
-window.__mqCompleteOtpVerification = async (mailFromEarly) => {
-  const activeOtp = String(otp || (window.__mqOtpState && window.__mqOtpState.code) || "").trim();
-  const targetMail = String(pMail || mailFromEarly || (window.__mqOtpState && window.__mqOtpState.email) || "").trim().toLowerCase();
-  const codeEl = document.getElementById("aCode");
-  const entered = (codeEl ? codeEl.value : "").trim();
-
-  if (!entered) {
-    alert("من فضلك أدخل الكود المكون من 6 أرقام");
-    return;
-  }
-  if (activeOtp && entered !== activeOtp) {
-    alert("الكود غير صحيح، تأكد من الرمز وأعد المحاولة");
-    return;
-  }
-
-  if (targetMail) {
-    pMail = targetMail;
-    let dd = null;
-    try {
-      const s = await getDoc(doc(db, "users", targetMail));
-      if (s.exists()) dd = s.data();
-    } catch (_) {}
-    if (dd && dd.banned) { alert("محظور"); return; }
-    if (dd && dd.pw) {
-      if (dd.name) {
-        const { pw: _p, ...safe } = dd;
-        user = safe;
-        localStorage.setItem("mq_u", JSON.stringify(user));
-        location.reload();
-        return;
-      }
-    } else {
-      // first time on this email: set a password right after the code
-      window.__mqPwMail = targetMail;
-      window.__mqPwAfter = (dd && dd.name) ? "login" : "profile";
-      const v2 = document.getElementById("as2");
-      if (v2) v2.classList.add("hide");
-      const v4 = document.getElementById("as4");
-      if (v4) v4.classList.remove("hide");
-      return;
-    }
-  }
-
-  const as2 = document.getElementById("as2");
-  const as3 = document.getElementById("as3");
-  if (as2) as2.classList.add("hide");
-  if (as3) as3.classList.remove("hide");
+window.__mqCompleteOtpVerification = async () => {
+  window.pwMode("profile");
 };
 
 window.verOtp = () => {
@@ -1461,33 +1584,16 @@ window.verOtp = () => {
 window.__mqCompleteProfile = async (explicitName) => {
   const nameEl = document.getElementById("aName");
   const n = String(explicitName || (nameEl ? nameEl.value : "") || "").trim();
-  if (!n) {
-    alert("من فضلك اكتب اسمك المستعار");
-    return;
-  }
-
-  const btn = document.querySelector("#as3 .btn-p");
-  if (btn) {
-    btn.disabled = true;
-    btn.innerText = "جاري الدخول...";
-  }
+  if (!n) return alert("اكتب اسمك المستعار");
 
   let av = "";
   const fileEl = document.getElementById("aFile");
   const f = fileEl && fileEl.files && fileEl.files[0];
-
   if (f) {
     av = await new Promise((resolve) => {
       let done = false;
-      const finish = (val) => {
-        if (!done) {
-          done = true;
-          clearTimeout(guard);
-          resolve(val || "");
-        }
-      };
+      const finish = (val) => { if (!done) { done = true; clearTimeout(guard); resolve(val || ""); } };
       const guard = setTimeout(() => finish(""), 2000);
-
       try {
         const rd = new FileReader();
         rd.onload = (e) => {
@@ -1497,65 +1603,24 @@ window.__mqCompleteProfile = async (explicitName) => {
           img.onload = () => {
             try {
               const c = document.createElement("canvas");
-              c.width = 80;
-              c.height = 80;
+              c.width = 80; c.height = 80;
               c.getContext("2d").drawImage(img, 0, 0, 80, 80);
               finish(c.toDataURL("image/jpeg", 0.7));
-            } catch (_) {
-              finish(raw.length < 180000 ? raw : "");
-            }
+            } catch (_) { finish(raw.length < 180000 ? raw : ""); }
           };
-          img.onerror = () => {
-            finish(raw.length < 180000 ? raw : "");
-          };
+          img.onerror = () => finish(raw.length < 180000 ? raw : "");
           img.src = raw;
         };
         rd.onerror = () => finish("");
         rd.readAsDataURL(f);
-      } catch (_) {
-        finish("");
-      }
+      } catch (_) { finish(""); }
     });
   }
 
-  const activeMail = String(
-    pMail || (window.__mqOtpState && window.__mqOtpState.email) || ""
-  ).trim().toLowerCase();
-
-  let exRole = "";
-  if (activeMail) {
-    try {
-      const ref = doc(db, "users", activeMail);
-      const ex = await getDoc(ref);
-      if (ex.exists() && ex.data().role) exRole = ex.data().role;
-    } catch (_) {}
-  }
-
-  const rl = activeMail === OWNER ? "owner" : (exRole || "member");
-  user = {
-    email: activeMail,
-    name: n,
-    avatar: av,
-    role: rl,
-    banned: false,
-    commentBanned: false,
-    following: false,
-    reportedBy: []
-  };
-
-  try {
-    localStorage.setItem("mq_u", JSON.stringify(user));
-  } catch (_) {}
-
-  if (activeMail) {
-    try {
-      await setDoc(doc(db, "users", activeMail), user, { merge: true });
-    } catch (err) {
-      console.warn("Firestore setDoc fallback:", err);
-    }
-  }
-
-  location.reload();
+  const mail = String((document.getElementById("aMail").value || "")).trim().toLowerCase();
+  window.__mqNew = { name: n, avatar: av, email: mail, av: 0 };
+  const v3 = document.getElementById("as3"); if (v3) v3.classList.add("hide");
+  const v4 = document.getElementById("as4"); if (v4) v4.classList.remove("hide");
 };
 
 window.finProf = () => {
@@ -1565,7 +1630,7 @@ window.finProf = () => {
 };
 
 window.out = () => {
-  localStorage.removeItem("mq_u");
+  sessClear();
   location.reload();
 };
 
@@ -1714,23 +1779,49 @@ window.navChap = d => {
   else alert("لا يوجد فصل آخر");
 };
 
+const REACTS = [{ k: "heart", e: "❤️" }, { k: "haha", e: "😂" }, { k: "wow", e: "😮" }, { k: "sad", e: "😢" }];
+let lastComs = [];
+function reactCount(c) {
+  const r = (c && c.reacts) || {};
+  let n = 0;
+  REACTS.forEach(x => { n += Array.isArray(r[x.k]) ? r[x.k].length : 0; });
+  n += Array.isArray(c && c.likes) ? c.likes.length : 0;
+  return n;
+}
+function myReact(c) {
+  if (!user) return "";
+  const mail = String(user.email || "").toLowerCase();
+  const r = (c && c.reacts) || {};
+  const hit = REACTS.filter(x => (r[x.k] || []).map(v => String(v).toLowerCase()).includes(mail))[0];
+  return hit ? hit.k : "";
+}
+
 async function loadCom(cid) {
   const s = await getDocs(query(collection(db, "comments"), where("chapId", "==", cid)));
-  const cm = s.docs.map(d => ({ id: d.id, ...d.data() })).sort((a, b) => a.createdAt - b.createdAt);
+  lastComs = s.docs.map(d => ({ id: d.id, ...d.data() }));
+  /* الأكثر تفاعل الأول، ولو اتساووا الأحدث الأول */
+  const cm = lastComs.slice().sort((a, b) => reactCount(b) - reactCount(a) || (Number(b.createdAt) || 0) - (Number(a.createdAt) || 0));
   document.getElementById("cList").innerHTML = cm.map(c => {
     const b = c.userRole === "owner" ? `<span class="r-owner">مالك الموقع والإدارة 👑</span>`
+      : c.userRole === "vip" ? `<span class="r-co">VIP</span>`
       : c.userRole === "coowner" ? `<span class="r-co">المساعد 🛡️</span>`
       : c.userRole === "mod" ? `<span class="r-mod">مشرف ⚔️</span>`
       : c.userRole === "vip" ? `<span class="r-vip">VIP 💎</span>` : "";
-    const del = Boolean(user && (user.email === OWNER || ["owner", "coowner"].includes(user.role)));
+    const staffNow = Boolean(user && (user.email === OWNER || ["owner", "coowner", "assistant"].includes(user.role)));
+    const mine = Boolean(user && String(c.userEmail || "").toLowerCase() === String(user.email || "").toLowerCase());
+    const del = staffNow || mine;
     const avHtml = c.userAvatar ? `<img class="av" src="${c.userAvatar}" alt="">` : `<span class="av">${(c.userName || "?")[0]}</span>`;
     const likes = c.likes || [];
     const liked = !!(user && likes.includes(user.email));
     return `<div class="cbox">
       <div style="display:flex;align-items:center;gap:6px;margin-bottom:5px">${avHtml}<strong>${c.userName}</strong>${b}</div>
       <p>${c.text}</p>
-      <div style="display:flex;gap:6px;margin-top:6px">
-        <button type="button" onclick="reactC('${c.id}', ${liked})">${liked ? "💙" : "🤍"} ${likes.length}</button>
+      <div style="display:flex;gap:6px;margin-top:6px;flex-wrap:wrap">
+        ${REACTS.map(x => {
+          const arr = (c.reacts && c.reacts[x.k]) || [];
+          const on = myReact(c) === x.k;
+          return `<button type="button" onclick="reactCom('${c.id}','${x.k}')" style="${on ? "background:var(--accent);color:#fff" : ""}">${x.e} ${arr.length}</button>`;
+        }).join("")}
         ${isAdminUser() && c.userEmail !== OWNER ? `<button type="button" onclick="repU('${c.id}','${c.userEmail}')">🚨 إبلاغ</button>` : ""}
         ${del ? `<button type="button" class="btn-d" onclick="delC('${c.id}')">حذف</button>` : ""}
       </div>
@@ -1739,7 +1830,56 @@ async function loadCom(cid) {
   }).join("") || "لا توجد تعليقات";
   const cc = document.getElementById("cCount");
   if (cc) cc.innerText = cm.length ? "(" + cm.length + ")" : "";
+  const box = document.getElementById("cBox");
+  const hint = document.getElementById("cHint");
+  const isApp = Boolean(window.AndroidPrint);
+  if (box) box.classList.toggle("hide", !canComment());
+  if (hint) hint.classList.toggle("hide", !(isApp && !user));
 }
+
+window.addCom = async () => {
+  if (!user) return alert("سجل دخولك الأول");
+  const el = document.getElementById("cIn");
+  const t = (el && el.value ? el.value : "").trim();
+  if (t.length < 2) return alert("اكتب تعليقك الأول");
+  const list = chaps.filter(x => x.type === tab && x.approved !== false);
+  const cur = list[cIdx];
+  if (!cur) return alert("افتح الفصل الأول");
+  try {
+    await addDoc(collection(db, "comments"), {
+      chapId: cur.id, text: t,
+      userEmail: String(user.email || "").toLowerCase(),
+      userName: user.name || "عضو",
+      userAvatar: user.avatar || "",
+      userRole: user.role || "member",
+      createdAt: Date.now(), likes: []
+    });
+    if (el) el.value = "";
+    loadCom(cur.id);
+  } catch (e) {
+    alert("التعليق مابعتش — جرّب تاني");
+  }
+};
+
+window.reactCom = async (id, key) => {
+  if (!user) return alert("سجل دخولك الأول");
+  const c = lastComs.filter(x => x.id === id)[0];
+  if (!c) return;
+  const mail = String(user.email || "").toLowerCase();
+  const cur = myReact(c);
+  const ops = {};
+  if (cur === key) ops["reacts." + key] = arrayRemove(mail);
+  else {
+    if (cur) ops["reacts." + cur] = arrayRemove(mail);
+    ops["reacts." + key] = arrayUnion(mail);
+  }
+  const list = chaps.filter(x => x.type === tab && x.approved !== false);
+  const curChap = list[cIdx];
+  try {
+    await updateDoc(doc(db, "comments", id), ops);
+    if (curChap) loadCom(curChap.id);
+  } catch (e) { alert("التفاعل ماسجّلش — جرّب تاني"); }
+};
 
 window.reactC = async (id, liked) => {
   if (!user) return alert("سجل دخولك الأول");
@@ -1752,7 +1892,7 @@ window.reactC = async (id, liked) => {
 window.repU = async (cid, em) => {
   if (!user) return alert("سجل دخولك أولاً");
   if (em === OWNER) return alert("لا يمكن الإبلاغ عن المالك");
-  await addDoc(collection(db, "reports"), { commentId: cid, targetEmail: em, reporterEmail: user.email });
+  await addDoc(collection(db, "community_reports"), { commentId: cid, targetEmail: em, reporterEmail: user.email, at: Date.now(), done: false });
   alert("تم إرسال البلاغ إلى المالك ومساعده");
 };
 
@@ -1765,7 +1905,11 @@ window.saveChap = async () => {
   const id = document.getElementById("eId").value, type = document.getElementById("cType").value, title = document.getElementById("cTit").value.trim(), content = document.getElementById("cCon").value.trim();
   if (!title || !content) return alert("أكمل البيانات");
   if (id) await updateDoc(doc(db, "chapters", id), { title, content, type });
-  else await addDoc(collection(db, "chapters"), { title, content, type, order: chaps.filter(c => c.type === type).length + 1, approved: true, createdAt: Date.now() });
+  else {
+    /* المشرف بينزّل فصول أساسية أو فيلر، وكلها مستنية موافقة المالك قبل النشر */
+    const isBoss = Boolean(user && (user.email === OWNER || normRole(user.role) === "owner" || normRole(user.role) === "assistant"));
+    await addDoc(collection(db, "chapters"), { title, content, type, order: chaps.filter(c => c.type === type).length + 1, approved: isBoss, createdAt: Date.now(), authorEmail: user ? user.email : "", authorName: user ? user.name : "" });
+  }
   rstChap();
   await loadChaps();
   alert("تم النشر!");
@@ -1795,8 +1939,7 @@ window.saveSet = async () => {
   const settingsData = {
     coverUrl,
     tags: document.getElementById("sTag").value,
-    synopsis: document.getElementById("sSyn").value,
-    communityUrl: document.getElementById("sCom").value
+    synopsis: document.getElementById("sSyn").value
   };
   try {
     localStorage.setItem("mq_settings_cache", JSON.stringify(settingsData));
@@ -1815,16 +1958,77 @@ window.saveSet = async () => {
   view("home");
 };
 
+
+/* ---- المجتمع من استوديو التطبيق: البوتات + الأعضاء والأدوار + المحظورين ---- */
+async function commCfg() {
+  try { const d = await getDoc(doc(db, "community_config", "settings")); return d.exists() ? d.data() : {}; }
+  catch (_) { return {}; }
+}
+window.togglePersonas = async () => {
+  const mine = user ? normRole(user.role) : "member";
+  if (mine !== "owner") return alert("للمالك بس");
+  const c = await commCfg();
+  const on = c.personas === false;
+  try { await setDoc(doc(db, "community_config", "settings"), { personas: on }, { merge: true }); }
+  catch (_) { return alert("مش عارفين نحفظ"); }
+  loadCommAdmin();
+};
+window.loadCommAdmin = async () => {
+  const box = document.getElementById("cmList");
+  const tg = document.getElementById("pToggle");
+  if (!box) return;
+  const mine = user ? normRole(user.role) : "member";
+  if (mine !== "owner" && mine !== "assistant") { box.innerHTML = '<p style="font-size:.8rem;color:var(--muted)">للمالك ومساعده.</p>'; if (tg) tg.innerText = "—"; return; }
+  const c = await commCfg();
+  if (tg) tg.innerText = c.personas === false ? "مقفولة" : "شغالة";
+  let members = [], bans = [];
+  try { members = (await getDocs(collection(db, "community_members"))).docs.map(d => ({ id: d.id, ...d.data() })); } catch (_) {}
+  try { bans = (await getDocs(collection(db, "community_bans"))).docs.map(d => ({ id: d.id, ...d.data() })); } catch (_) {}
+  const humans = members.filter(m => m.email || !String(m.id).startsWith("persona-"));
+  let h = '<p style="font-size:.78rem;color:var(--muted)">' + humans.length + ' عضو · ' + bans.length + ' محظور</p>';
+  humans.forEach(m => {
+    const r = normRole(m.role || (m.mod ? "mod" : "member"));
+    const tag = r === "owner" ? " 👑" : r === "assistant" ? " 🛡️" : r === "mod" ? " ⚔️" : "";
+    const target = m.email || m.id;
+    const canTouch = mine === "owner" || (r === "member");
+    h += '<div style="display:flex;align-items:center;gap:6px;padding:6px 0;border-bottom:1px solid var(--border)">' +
+      '<div style="flex:1;min-width:0;font-size:.82rem">' + (m.name || target) + tag + (m.banned ? ' <span style="color:var(--danger)">محظور</span>' : '') + '</div>' +
+      (canTouch && r !== "owner" ? '<button type="button" class="btn-u" style="font-size:.72rem" onclick="cmRole(\'' + target + '\',\'' + (r === "mod" ? "member" : "mod") + '\')">' + (r === "mod" ? "شيل الإشراف" : "مشرف") + '</button>' : '') +
+      (mine === "owner" && r !== "owner" ? '<button type="button" class="btn-u" style="font-size:.72rem" onclick="cmRole(\'' + target + '\',\'' + (r === "assistant" ? "member" : "assistant") + '\')">' + (r === "assistant" ? "شيل المساعد" : "مساعد") + '</button>' : '') +
+      (r !== "owner" && (mine === "owner" || r === "member") ? '<button type="button" class="btn-d" style="font-size:.72rem" onclick="cmBan(\'' + target + '\',' + (!m.banned) + ')">' + (m.banned ? "فك" : "حظر") + '</button>' : '') +
+      '</div>';
+  });
+  box.innerHTML = h || '<p style="font-size:.8rem;color:var(--muted)">مفيش أعضاء لسه.</p>';
+};
+window.cmRole = async (email, role) => {
+  const mine = user ? normRole(user.role) : "member";
+  if (mine !== "owner" && role === "assistant") return alert("تعيين المساعد للمالك فقط");
+  const uid = await uidOf(email);
+  if (!uid) return alert("العضو ده لسه ماعملش حساب");
+  try { await syncMember(uid, { role: role }); } catch (_) {}
+  loadCommAdmin();
+};
+window.cmBan = async (email, on) => {
+  const mine = user ? normRole(user.role) : "member";
+  const found = await findMemberByEmail(email);
+  const tr = found ? normRole(found.data.role) : "member";
+  if (mine !== "owner" && (tr === "owner" || tr === "assistant")) return alert("مش من صلاحياتك");
+  try { if (found) await syncMember(found.id, { banned: !!on }); } catch (_) {}
+  loadCommAdmin();
+};
+
 window.loadAdmin = async () => {
   const allowBan = canBanUsers();
-  const us = await getDocs(collection(db, "users"));
+  let us = { docs: [] };
+  try { us = await getDocs(collection(db, "community_members")); } catch (_) {}
   document.getElementById("mList").innerHTML = us.docs.map(d => {
-    const u = d.data();
-    if (u.email === OWNER) return "";
+    const u = d.data() || {};
+    if (String(u.email || "").toLowerCase() === String(OWNER).toLowerCase()) return "";
+    const uid = d.id;
     const banBtns = allowBan
-      ? `<button type="button" onclick="uCBan('${u.email}',${!u.commentBanned})">${u.commentBanned ? 'فك منع التعليق' : 'منع تعليق'}</button><button type="button" class="btn-d" onclick="uBan('${u.email}',${!u.banned})">${u.banned ? 'فك حظر' : 'حظر'}</button>`
+      ? `<button type="button" onclick="uCBan('${uid}',${!u.commentBanned})">${u.commentBanned ? 'فك منع التعليق' : 'منع تعليق'}</button><button type="button" class="btn-d" onclick="uBan('${uid}',${!u.banned})">${u.banned ? 'فك حظر' : 'حظر'}</button>`
       : "";
-    return `<div class="card" style="background:var(--surface2);padding:10px"><strong>${u.name || ""}</strong> (${u.email}) [${u.role}]<div style="display:flex;gap:5px;flex-wrap:wrap;margin-top:6px"><button type="button" onclick="uRole('${u.email}','vip')">VIP</button><button type="button" onclick="uRole('${u.email}','mod')">مشرف</button><button type="button" onclick="uRole('${u.email}','member')">عضو</button>${banBtns}</div></div>`;
+    return `<div class="card" style="background:var(--surface2);padding:10px"><strong>${u.name || "عضو"}</strong> [${u.role || "member"}]<div style="display:flex;gap:5px;flex-wrap:wrap;margin-top:6px"><button type="button" onclick="uRole('${uid}','vip')">VIP</button><button type="button" onclick="uRole('${uid}','mod')">مشرف</button><button type="button" onclick="uRole('${uid}','member')">عضو</button>${banBtns}</div></div>`;
   }).join("");
 
   const pf = chaps.filter(c => c.type === "filler" && c.approved === false);
@@ -1832,7 +2036,7 @@ window.loadAdmin = async () => {
     `<div class="card" style="background:var(--surface2)"><h4>${f.title} (${f.authorName})</h4><p>${f.content}</p><button type="button" class="btn-s" onclick="apFil('${f.id}')">موافقة</button> <button type="button" class="btn-d" onclick="dlC('${f.id}')">رفض</button></div>`
   ).join("") || "لا يوجد";
 
-  const rp = await getDocs(collection(db, "reports"));
+  const rp = await getDocs(collection(db, "community_reports"));
   document.getElementById("rList").innerHTML = rp.docs.map(d => {
     const r = d.data();
     const banActions = allowBan
@@ -1852,7 +2056,12 @@ window.loadAdmin = async () => {
 window.addCo = async () => {
   if (!user || (user.email !== OWNER && user.role !== "owner")) return alert("متاح للمالك فقط");
   const m = document.getElementById("coMail").value.trim().toLowerCase();
-  if (m) { await setDoc(doc(db, "users", m), { email: m, role: "coowner" }, { merge: true }); alert("تم!"); loadAdmin(); }
+  if (m) {
+    const f = await findMemberByEmail(m);
+    if (!f) return alert("العضو ده لسه ماعملش حساب على الموقع — لازم يسجل دخول الأول.");
+    await syncMember(f.id, { role: "assistant" });
+    alert("تم!"); loadAdmin();
+  }
 };
 window.assignRoleByEmail = async () => {
   const isOwnerNow = user && (user.email === OWNER || user.role === "owner");
@@ -1865,7 +2074,9 @@ window.assignRoleByEmail = async () => {
   if (!m || !m.includes("@") || !m.includes(".")) return alert("من فضلك اكتب بريد العضو بشكل صحيح");
   if (m === OWNER) return alert("لا يمكن تغيير رتبة المالك");
   try {
-    await setDoc(doc(db, "users", m), { email: m, role: r }, { merge: true });
+    const f = await findMemberByEmail(m);
+    if (!f) return alert("العضو ده لسه ماعملش حساب على الموقع — لازم يسجل دخول الأول.");
+    await syncMember(f.id, { role: normRole(r) });
     if (mailEl) mailEl.value = "";
     alert("تم تعيين رتبة " + r + " للعضو " + m);
     await loadAdmin();
@@ -1874,21 +2085,40 @@ window.assignRoleByEmail = async () => {
     alert("تعذر تعيين الرتبة، تحقق من صلاحيات Firestore");
   }
 };
-window.uRole = async (e, r) => { try { await updateDoc(doc(db, "users", e), { role: r }); loadAdmin(); } catch (err) { alert("تعذر تحديث الرتبة"); } };
+async function uidOf(key) {
+  const k = String(key || "");
+  if (!k.includes("@")) return k;
+  const f = await findMemberByEmail(k);
+  return f ? f.id : "";
+}
+window.uRole = async (e, r) => {
+  const mine = user ? normRole(user.role) : "member";
+  if (mine !== "owner" && normRole(r) === "assistant") return alert("تعيين مساعد المالك للمالك فقط");
+  const uid = await uidOf(e);
+  if (!uid) return alert("العضو ده لسه ماعملش حساب على الموقع");
+  try { await syncMember(uid, { role: normRole(r) }); loadAdmin(); }
+  catch (err) { alert("تعذر تحديث الرتبة"); }
+};
 window.uCBan = async (e, s) => {
   if (!canBanUsers()) return alert("الحظر متاح للمالك ومساعده فقط");
-  if (e === OWNER) return alert("لا يمكن منع المالك");
-  await updateDoc(doc(db, "users", e), { commentBanned: s });
+  const uid = await uidOf(e);
+  if (!uid) return alert("العضو ده لسه ماعملش حساب على الموقع");
+  try { await syncMember(uid, { commentBanned: !!s }); } catch (_) { alert("تعذر التعديل"); }
   loadAdmin();
 };
 window.uBan = async (e, s) => {
+  const mine = user ? normRole(user.role) : "member";
+  const uid = await uidOf(e);
+  if (!uid) return alert("العضو ده لسه ماعملش حساب على الموقع");
+  let targetRole = "member";
+  try { const d = await getDoc(doc(db, "community_members", uid)); targetRole = d.exists() ? normRole(d.data().role) : "member"; } catch (_) {}
+  if (mine !== "owner" && (targetRole === "owner" || targetRole === "assistant")) return alert("مش من صلاحياتك");
   if (!canBanUsers()) return alert("الحظر متاح للمالك ومساعده فقط");
-  if (e === OWNER) return alert("لا يمكن حظر المالك");
-  await updateDoc(doc(db, "users", e), { banned: s });
+  try { await syncMember(uid, { banned: !!s }); } catch (_) {}
   loadAdmin();
 };
 window.apFil = async id => { try { await updateDoc(doc(db, "chapters", id), { approved: true }); await loadChaps(); loadAdmin(); } catch (err) { alert("تعذر اعتماد الفصل"); } };
-window.dlRep = async id => { try { await deleteDoc(doc(db, "reports", id)); loadAdmin(); } catch (err) { alert("تعذر حذف البلاغ"); } };
+window.dlRep = async id => { try { await deleteDoc(doc(db, "community_reports", id)); loadAdmin(); } catch (err) { alert("تعذر حذف البلاغ"); } };
 window.reqFiller = () => { if (!user) return alert("سجل دخولك"); modal("fModal", 1); };
 window.subFil = async () => { const t = document.getElementById("ufTit").value.trim(), c = document.getElementById("ufCon").value.trim(); if (!t || !c) return alert("أكمل العنوان والنص"); try { await addDoc(collection(db, "chapters"), { title: t, content: c, type: "filler", approved: false, authorName: user.name, authorEmail: user.email }); modal("fModal", 0); alert("تم الإرسال للمراجعة"); } catch (err) { alert("تعذر إرسال الفصل"); } };
 window.sendMsg = async () => {
@@ -1911,7 +2141,10 @@ window.sendMsg = async () => {
     if (btn) { btn.disabled = false; btn.innerText = "إرسال"; }
   }
 };
-window.follow = async () => { if (!user) return alert("سجل دخولك"); const s = !user.following; user.following = s; localStorage.setItem("mq_u", JSON.stringify(user)); document.getElementById("fBtn").innerText = s ? "✅ متابع" : "🔔 متابعة الرواية"; if (user.email) { try { await setDoc(doc(db, "users", user.email), { following: s }, { merge: true }); } catch (_) {} } };
+window.follow = async () => {
+  // متابعة الرواية = إذن الإشعارات: التطبيق يبعت إشعار باسم الفصل ورقمه لما ينزل فصل جديد
+  try { if (window.AndroidPrint && window.AndroidPrint.askNotify) window.AndroidPrint.askNotify(); } catch (_) {}
+  if (!user) return alert("سجل دخولك"); const s = !user.following; user.following = s; localStorage.setItem("mq_u", JSON.stringify(user)); document.getElementById("fBtn").innerText = s ? "✅ متابع" : "🔔 متابعة الرواية"; if (user.email) { try { if (SESS && SESS.uid) await updateDoc(doc(db, "community_members", SESS.uid), { following: s }); } catch (_) {} } };
 
 /* ---- تصدير الوورد: المحرك كله في writer.js وبيتحمّل وقت التصدير بس (الصفحة تفضل خفيفة) ---- */
 let writerP = null;
@@ -2026,7 +2259,45 @@ window.exportPdf = async () => {
 const wc = s => s.trim().split(/\s+/).filter(Boolean).length;
 const STATIC_CHAPS = document.getElementById("clist").innerHTML;
 
+
+/* المحظور ميدخلش التطبيق من أصله */
+function showBanBlock() {
+  let el = document.getElementById("banBlock");
+  if (!el) {
+    el = document.createElement("div");
+    el.id = "banBlock";
+    el.style.cssText = "position:fixed;inset:0;z-index:99999;background:#0a0908;color:#ece5d8;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;padding:28px;font-family:Cairo,sans-serif;line-height:2";
+    el.innerHTML = '<div style="font-size:2.4rem;margin-bottom:10px">🚫</div>' +
+      '<h2 style="color:#d2764a;font-family:Amiri,serif;margin-bottom:8px">الحساب محظور</h2>' +
+      '<p style="color:#a99e93;font-size:.92rem">مش مسموح لك تدخل التطبيق. لو ده غلط، كلّم إدارة الرواية.</p>';
+    document.body.appendChild(el);
+  }
+  el.style.display = "flex";
+  try { document.body.style.overflow = "hidden"; } catch (_) {}
+}
+window.showBanBlock = showBanBlock;
+
 async function init() {
+  /* الجلسة المحلية لازم تتحقق من السيرفر: مفيش حساب = مفيش دخول، ومفيش قراءة للفصول المقفولة */
+  try {
+    const s0 = await authReady();
+    if (s0) {
+      try { await migrateIfNeeded(s0.email); } catch (_) {}
+      const m = await myMember();
+      if (m && m.banned) { sessClear(); showBanBlock(); return; }
+      user = {
+        uid: s0.uid, email: s0.email,
+        name: (m && m.name) || LEGACY_NAMES[String(s0.email || "").toLowerCase()] || String(s0.email || "").split("@")[0],
+        avatar: (function () { try { return localStorage.getItem("mq_av") || ""; } catch (_) { return ""; } })(),
+        role: (m && m.role) || (s0.email === OWNER ? "owner" : "member"),
+        banned: false
+      };
+      try { localStorage.setItem("mq_u", JSON.stringify(user)); } catch (_) {}
+    } else {
+      user = null;
+      try { localStorage.removeItem("mq_u"); } catch (_) {}
+    }
+  } catch (_) { /* مفيش نت: بنسيب الحالة زي ما هي عشان القراءة أوفلاين */ }
   try {
     const s = await getDoc(doc(db, "config", "settings"));
     if (s.exists()) {
@@ -2038,7 +2309,6 @@ async function init() {
       document.getElementById("sCov").value = d.coverUrl || "";
       document.getElementById("sTag").value = d.tags || "";
       document.getElementById("sSyn").value = d.synopsis || "";
-      document.getElementById("sCom").value = d.communityUrl || "";
     }
   } catch (err) {
     console.error("Settings load error:", err);
@@ -2046,11 +2316,6 @@ async function init() {
 
   try {
     if (user) {
-      const u = await getDoc(doc(db, "users", user.email));
-      if (u.exists()) {
-        user = u.data();
-        localStorage.setItem("mq_u", JSON.stringify(user));
-      }
       if (user.banned) {
         alert("حسابك محظور");
         out();
@@ -2080,21 +2345,10 @@ async function init() {
 }
 
 
-/* ================= كلمة السر ================= */
-const PW_ITER = 200000;
-const _hex = (buf) => Array.from(new Uint8Array(buf)).map(b => b.toString(16).padStart(2, "0")).join("");
-const _salt = () => _hex(crypto.getRandomValues(new Uint8Array(16)));
-async function _hash(pw, salt, iter) {
-  const enc = new TextEncoder();
-  const key = await crypto.subtle.importKey("raw", enc.encode(pw), "PBKDF2", false, ["deriveBits"]);
-  const bits = await crypto.subtle.deriveBits({ name: "PBKDF2", salt: enc.encode(salt), iterations: iter, hash: "SHA-256" }, key, 256);
-  return _hex(bits);
-}
-const _strip = (d) => { const { pw: _p, ...safe } = d; return safe; };
-
+/* ================= الدخول ================= */
 window.pwMode = function (m) {
   ["as0", "as1", "as2", "as3", "as4"].forEach(id => { const el = document.getElementById(id); if (el) el.classList.add("hide"); });
-  const el = document.getElementById(m === "code" ? "as1" : "as0");
+  const el = document.getElementById(m === "code" ? "as3" : m === "profile" ? "as3" : m === "pw" ? "as4" : "as0");
   if (el) el.classList.remove("hide");
 };
 
@@ -2106,52 +2360,69 @@ window.pwLogin = async function () {
   const btn = document.getElementById("pwBtn");
   if (btn) { btn.disabled = true; btn.innerText = "جاري الدخول..."; }
   try {
-    const s = await getDoc(doc(db, "users", mail));
-    if (!s.exists() || !s.data().pw) {
-      alert("البريد ده مالوش كلمة سر لسه. ادخل بكود التحقق، وبعدها هتحدد كلمة سر.");
-      pwMode("code");
-      document.getElementById("aMail").value = mail;
-      return;
-    }
-    const d = s.data();
-    if (d.banned) return alert("محظور");
-    const h2 = await _hash(pw, d.pw.salt, d.pw.iter || PW_ITER);
-    if (h2 !== d.pw.hash) return alert("كلمة السر غير صحيحة");
-    user = _strip(d);
-    localStorage.setItem("mq_u", JSON.stringify(user));
+    const j = await idt("signInWithPassword", { email: mail, password: pw, returnSecureToken: true });
+    sessSet({ uid: j.localId, email: j.email, idToken: j.idToken, refreshToken: j.refreshToken, expiresAt: Date.now() + Number(j.expiresIn || 3600) * 1000 });
+    await migrateIfNeeded(j.email);
+    const m = await myMember();
+    if (m && m.banned) { sessClear(); return alert("الحساب محظور"); }
     location.reload();
   } catch (e) {
-    alert("تعذر تسجيل الدخول. جرّب بكود التحقق.");
+    alert(authErrMsg(e && e.code));
   } finally {
     if (btn) { btn.disabled = false; btn.innerText = "دخول"; }
   }
 };
 
+window.resetPw = async function () {
+  const mail = (document.getElementById("aMail").value || "").trim().toLowerCase();
+  if (!mail || !mail.includes("@")) return alert("اكتب بريدك الأول وبعدها اضغط نسيت كلمة السر");
+  try {
+    await idt("sendOobCode", { requestType: "PASSWORD_RESET", email: mail });
+    alert("بعتنالك رابط على بريدك تعمل بيه كلمة سر جديدة. افحص Spam كمان.");
+  } catch (e) {
+    alert(authErrMsg(e && e.code));
+  }
+};
+
+/* أول مرة: بنعمل حساب Auth، وبعدها مستند العضو في community_members/<uid> */
 window.savePw = async function () {
-  const mail = window.__mqPwMail;
   const p1 = (document.getElementById("aPw1").value || "");
   const p2 = (document.getElementById("aPw2").value || "");
-  if (!mail) return;
-  if (p1.length < 8) return alert("كلمة السر 8 حروف على الأقل");
+  const info = window.__mqNew || {};
+  const mail = String(info.email || (document.getElementById("aMail").value || "")).trim().toLowerCase();
+  if (!mail) return alert("اكتب بريدك الأول");
+  if (p1.length < 6) return alert("كلمة السر ٦ حروف على الأقل");
   if (p1 !== p2) return alert("كلمتا السر مش متطابقتين");
   try {
-    const salt = _salt();
-    const hash = await _hash(p1, salt, PW_ITER);
-    await setDoc(doc(db, "users", mail), { pw: { salt, hash, iter: PW_ITER, at: Date.now() } }, { merge: true });
-  } catch (e) {
-    return alert("تعذر حفظ كلمة السر");
-  }
-  if (window.__mqPwAfter === "login") {
+    const j = await idt("signUp", { email: mail, password: p1, returnSecureToken: true });
+    sessSet({ uid: j.localId, email: j.email, idToken: j.idToken, refreshToken: j.refreshToken, expiresAt: Date.now() + Number(j.expiresIn || 3600) * 1000 });
+    /* التحقق من الإيميل: المالك في القواعد بيتعرف بالإيميل الموثّق */
     try {
-      const s = await getDoc(doc(db, "users", mail));
-      user = _strip(s.data());
-      localStorage.setItem("mq_u", JSON.stringify(user));
-      location.reload();
-      return;
+      await fetch(IDT + "sendOobCode?key=" + encodeURIComponent(firebaseConfig.apiKey), {
+        method: "POST", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ requestType: "VERIFY_EMAIL", idToken: j.idToken })
+      });
     } catch (_) {}
+    const moved = await migrateIfNeeded(mail);
+    const ref = doc(db, "community_members", j.localId);
+    let exists = false;
+    try { const cur = await getDoc(ref); exists = cur.exists(); } catch (_) {}
+    if (!exists && !moved) {
+      try {
+        await setDoc(ref, {
+          name: info.name || LEGACY_NAMES[mail] || mail.split("@")[0],
+          av: Number(info.av) || 0, gender: "m", banned: false,
+          createdAt: Date.now(), verified: true, email: mail
+        });
+      } catch (_) {}
+    } else if (exists && info.name) {
+      try { await updateDoc(ref, { name: info.name }); } catch (_) {}
+    }
+    if (info.avatar) { try { localStorage.setItem("mq_av", info.avatar); } catch (_) {} }
+    location.reload();
+  } catch (e) {
+    alert(authErrMsg(e && e.code));
   }
-  document.getElementById("as4").classList.add("hide");
-  document.getElementById("as3").classList.remove("hide");
 };
 
 /* ================= المجتمع ================= */
@@ -2227,6 +2498,34 @@ window.delComm = async function (id) {
 init();
 </script>
 <script>/*base*/(function(){var p=location.pathname,d=p.replace(/[^\/]*$/,""),f=p.slice(d.length);var b=location.origin+d;var page=location.origin+((f&&f.toLowerCase()!=="index.html")?p:d);function A(u){if(/^[a-z]+:/i.test(u))return u;return b+String(u).replace(/^\.?\//,"")}var c=document.querySelector('link[rel="canonical"]');if(c)c.setAttribute("href",page);[["og:url",page],["og:image",A("share.jpg")],["og:image:secure_url",A("share.jpg")],["twitter:image",A("share.jpg")]].forEach(function(x){var e=document.querySelector('meta[property="'+x[0]+'"]')||document.querySelector('meta[name="'+x[0]+'"]');if(e)e.setAttribute("content",x[1])});document.querySelectorAll('script[type="application/ld+json"]').forEach(function(s){try{var j=JSON.parse(s.textContent);(function g(o){if(Array.isArray(o))return o.forEach(g);if(o&&typeof o==="object")Object.keys(o).forEach(function(k){if((k==="url"||k==="image"||k==="@id"||k==="item")&&typeof o[k]==="string")o[k]=A(o[k]);else g(o[k])})})(j);s.textContent=JSON.stringify(j)}catch(e){}});window.__BASE=b;window.__PAGE=page;})();</script>
+<script>
+/* المجتمع: الصفحة بتتحمّل في iframe، والرجوع بيرجع للرواية الأول */
+(function () {
+  function frame() { return document.getElementById("commFrame"); }
+  function size() {
+    var f = frame(); if (!f) return;
+    var top = f.getBoundingClientRect().top;
+    f.style.height = Math.max(420, Math.round(window.innerHeight - top - 12)) + "px";
+  }
+  function load() {
+    var f = frame(); if (!f) return;
+    var s = f.getAttribute("src");
+    if (!s || s === "about:blank") f.setAttribute("src", "community.html");
+    size();
+  }
+  window.__commLoad = load;
+  window.__commSize = size;
+  window.addEventListener("resize", function () { if (location.hash === "#community") size(); });
+  window.addEventListener("orientationchange", size);
+  window.addEventListener("popstate", function () {
+    if (typeof window.view === "function") window.view(location.hash === "#community" ? "community" : "home");
+  });
+  function boot() {
+    if (location.hash === "#community" && typeof window.view === "function") window.view("community");
+  }
+  if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", boot); else boot();
+})();
+</script>
 <div id="printSheet" aria-hidden="true"></div>
 <style>
 #printSheet{display:none}
